@@ -86,3 +86,15 @@ Baseline `346d2a1`: [Núcleo Patrimonial GREEN](https://github.com/Miranda-txt/G
 ### Ruling
 
 Preferir falha conservadora ao replay automático de SMTP: pode exigir reconciliação manual de uma tarefa que não chegou a enviar; reduz duplicação de envio cujo resultado é desconhecido. Consulta administrativa é contrato interno, não uma tela completa. T02 permanece em validação até CI novo; T01 e gates externos continuam abertos; nenhuma autorização de produção presumida.
+
+## T03 — checkpoint parcial recuperável — 29/11/2026
+
+Base `5169b9b`: ambos os workflows GREEN, 431 testes aprovados, 2 ignorados, 1 aviso, 209 arquivos formatados, sem drift de migrations ([núcleo](https://github.com/Miranda-txt/G.A.T.I/actions/runs/46183422384), [segurança](https://github.com/Miranda-txt/G.A.T.I/actions/runs/46183422394)). Esta evidência é da T02, não da T03.
+
+Por solicitação expressa, publicar somente os três arquivos da T03 efetivamente recuperados do armazenamento Git, com SHAs dos blobs conferidos na sessão anterior e conteúdo relido nesta sessão:
+
+- `models.py`: `225d1dca317097c7765106296da8a4750290a117`, modelo de versões, classificação, padrão e vínculo opcional com Termo.
+- `0006_model_version_schema.py`: `945d3d4cc34d883adf83638c5957040005affbc1`, expansão de schema sem migração de dados históricos.
+- `0007_model_version_guards.py`: `064b9aaa5ad07dcecc2b5ad70d73c768b5c92719`, triggers PostgreSQL de governança e bloqueio da emissão V2 até T05; preserva trigger legado 0004.
+
+Limitação de recuperação: os seis demais arquivos anteriormente relatados (política, serviços, camada REST e testes) não estão presentes nos anexos ou filesystem desta sessão e seus blobs não puderam ser identificados. Não foram reconstruídos nem incluídos neste commit. O resultado histórico de 51 testes locais não constitui evidência verificável do novo commit; não foi reexecutado nesta sessão. Validação de schema, triggers, formatação, regressão e segurança depende do novo CI. Revisão documental e leitura dos blobs, sem revisor independente. T03 continua parcial; CA-TERM-01 a 04 não homologados. Nenhuma rota V2 ativada, nenhuma alteração de dependências, flag permanece off. Não executar migration em produção, fazer merge ou deploy. A T04 continua pendente.

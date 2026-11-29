@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from gati.common.models import Cadastro, Registro
@@ -6,12 +7,84 @@ from gati.common.models import Cadastro, Registro
 class ModeloTermo(Cadastro):
     nome = models.CharField("nome", max_length=160)
     texto = models.TextField("texto do modelo", max_length=30000)
+    classificacao = models.CharField(max_length=12, null=True, blank=True)
+    padrao = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["nome", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(classificacao__isnull=True)
+                    | models.Q(classificacao__in=["ENTREGA", "DEVOLUCAO", "EMPRESTIMO"])
+                ),
+                name="term_model_class_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(padrao=False) | models.Q(ativo=True, classificacao__isnull=False),
+                name="term_model_default_valid",
+            ),
+            models.UniqueConstraint(
+                fields=["classificacao"], condition=models.Q(padrao=True), name="term_model_default_class"
+            ),
+        ]
 
     def __str__(self):
         return self.nome
+
+
+class ModeloTermoVersao(Registro):
+    """Version history for classified V2 templates; never a legacy text replacement."""
+
+    modelo = models.ForeignKey(ModeloTermo, on_delete=models.PROTECT, related_name="versoes")
+    numero = models.PositiveIntegerField()
+    estado = models.CharField(max_length=16, default="RASCUNHO")
+    conteudo = models.JSONField()
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    aprovador = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    submetido_em = models.DateTimeField(null=True, blank=True)
+    aprovado_em = models.DateTimeField(null=True, blank=True)
+    publicado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["modelo_id", "-numero"]
+        constraints = [
+            models.UniqueConstraint(fields=["modelo", "numero"], name="term_model_version_number"),
+            models.UniqueConstraint(
+                fields=["modelo"], condition=models.Q(estado="PUBLICADO"), name="term_model_current_version"
+            ),
+            models.CheckConstraint(condition=models.Q(numero__gte=1), name="term_model_number_positive"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    estado__in=["RASCUNHO", "EM_REVISAO", "APROVADO", "PUBLICADO", "SUBSTITUIDO"]
+                ),
+                name="term_model_version_state",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        estado__in=["RASCUNHO", "EM_REVISAO"],
+                        aprovador__isnull=True,
+                        aprovado_em__isnull=True,
+                    )
+                    | models.Q(
+                        estado__in=["APROVADO", "PUBLICADO", "SUBSTITUIDO"],
+                        aprovador__isnull=False,
+                        aprovado_em__isnull=False,
+                    )
+                ),
+                name="term_model_approval_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(estado__in=["PUBLICADO", "SUBSTITUIDO"], publicado_em__isnull=False)
+                    | models.Q(estado__in=["RASCUNHO", "EM_REVISAO", "APROVADO"], publicado_em__isnull=True)
+                ),
+                name="term_model_publication_valid",
+            ),
+        ]
 
 
 class Termo(Registro):
@@ -22,6 +95,7 @@ class Termo(Registro):
         "movimentacoes.ProcessoMovimentacao", on_delete=models.PROTECT, related_name="termos"
     )
     modelo = models.ForeignKey(ModeloTermo, on_delete=models.PROTECT)
+    modelo_versao = models.ForeignKey(ModeloTermoVersao, on_delete=models.PROTECT, null=True, blank=True)
     texto = models.TextField(max_length=30000)
     estado = models.CharField(max_length=24, default="EM_EDICAO", db_index=True)
     payload = models.JSONField(default=dict)
